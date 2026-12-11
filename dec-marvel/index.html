@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dec-MARVEL: Decentralized Multi-Agent Exploration without Communication under Budget Constraints</title>
+<meta name="description" content="A decentralized, communication-free exploration policy. Each robot picks waypoints and sensing headings from its own map, its remaining travel budget, and the teammates it happens to see.">
+<meta name="author" content="Janghyun Cho, Jimmy Chiun, Guillaume Sartoretti, Changjoo Nam">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dec-MARVEL">
+<meta property="og:title" content="Dec-MARVEL: multi-robot exploration without communication">
+<meta property="og:description" content="Each robot plans from its own map, its remaining travel budget, and the teammates it happens to see. No maps, goals, or messages are exchanged.">
+<meta property="og:url" content="https://cho-jang-hyun.github.io/dec-marvel/">
+<meta property="og:image" content="https://cho-jang-hyun.github.io/dec-marvel/media/hero.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="720">
+<meta property="og:image:alt" content="Four ground robots explore a walled arena. Colored cones show each robot's field of view and colored lines show its path.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../images/favicon/favicon.ico">
+<link rel="apple-touch-icon" href="../images/favicon/apple-touch-icon.png">
+<link rel="preload" href="fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+
+<a class="skip" href="#overview">Skip to content</a>
+
+<nav class="nav" id="nav" aria-label="Sections">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="Dec-MARVEL, back to the top">Dec-MARVEL</a>
+    <div class="nav-links">
+      <a href="#overview">Overview</a>
+      <a href="#problem">Problem</a>
+      <a href="#method">Method</a>
+      <a href="#layers">Who maps where</a>
+      <a href="#sim">Simulation</a>
+      <a href="#real">Real robots</a>
+      <a href="#video">Video</a>
+      <a class="nav-cta" href="#cite">BibTeX</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <video class="hero-video" src="media/hero.mp4" poster="media/hero.jpg" muted loop playsinline autoplay preload="auto" aria-hidden="true" tabindex="-1"></video>
+  <div class="hero-shade"></div>
+  <div class="wrap hero-in">
+    <p class="kicker">IEEE Robotics and Automation Letters, 2026</p>
+    <h1 class="wordmark">Dec-MARVEL</h1>
+    <p class="hero-title">Decentralized <span class="nw">Multi-Agent</span> Exploration without Communication under Budget Constraints</p>
+    <p class="hero-authors">
+      <a class="nw" href="https://cho-jang-hyun.github.io/">Janghyun Cho</a><sup>1,*</sup>,
+      <a class="nw" href="https://jimmychiun.me/">Jimmy Chiun</a><sup>2,*</sup>,
+      <a class="nw" href="https://marmotlab.org/bio.html">Guillaume Sartoretti</a><sup>2</sup>,
+      <a class="nw" href="https://sites.google.com/site/changjoonam/">Changjoo Nam</a><sup>1,3,†</sup>
+    </p>
+    <p class="hero-affil">
+      <span class="nw"><sup>1</sup>Sogang University</span>
+      <span class="nw"><sup>2</sup>National University of Singapore</span>
+      <span class="nw"><sup>3</sup>Vertical Labs</span>
+      <span class="nw"><sup>*</sup>Equal contribution</span>
+      <span class="nw"><sup>†</sup>Corresponding author</span>
+    </p>
+    <div class="buttons">
+      <a class="btn btn-solid" href="https://arxiv.org/pdf/2607.09060">Paper</a>
+      <a class="btn btn-ghost" href="https://arxiv.org/abs/2607.09060">arXiv</a>
+      <a class="btn btn-ghost" href="https://github.com/cho-jang-hyun/Dec-MARVEL">Code</a>
+      <a class="btn btn-ghost" href="#video">Video</a>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ───────────────────────── Overview ───────────────────────── -->
+<section class="sec first" id="overview">
+  <div class="wrap">
+    <h2 class="h2">Robots that never exchange a message still split the work</h2>
+    <p class="lead">Each robot plans from its own map, its remaining travel budget, and the teammates that happen to cross its field of view.</p>
+
+    <div class="split">
+      <figure class="fig">
+        <img src="media/fig-teaser.webp" width="1587" height="666" alt="Two panels. In Blue's observation, Blue sees Green's trajectory inside its field of view and decides to explore the left side. In Green's observation, Green sees Blue approaching and decides to explore the right side.">
+        <figcaption>Locally observed teammate trajectories guide each robot's budget-aware waypoint and heading decisions. No inter-robot messages are sent.</figcaption>
+      </figure>
+      <div class="abstract">
+        <h3 class="eyebrow">Abstract</h3>
+        <p>Multi-UAV exploration is often constrained by unreliable communication, limited field-of-view sensing (e.g., lightweight onboard camera), and finite travel budgets that require each robot to reserve enough budget to return to its base. We present Dec-MARVEL, a decentralized, communication-free exploration policy that jointly selects waypoints and sensing headings from each robot’s local map, remaining budget, and opportunistic observations of teammates.</p>
+        <p>Across 900 held-out trials spanning three team sizes (2, 4, 8 robots) and three travel budgets (720, 800, and 1024 m) against four baselines, Dec-MARVEL achieves the highest or tied-highest exploration and success rates and the shortest reported travel to 99% merged coverage among successful trials in all nine budget–team configurations. Physical-robot experiments show that the resulting waypoint-heading plans are executable and remain budget-feasible.</p>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <p class="stat-n">900</p>
+        <p class="stat-t">held-out simulation trials across three team sizes and three travel budgets, against four baselines.</p>
+      </div>
+      <div class="stat">
+        <p class="stat-n">46 <span>/</span> 84 <span>/</span> 94<small>%</small></p>
+        <p class="stat-t">success with 2, 4, and 8 robots at the tightest 720 m budget. The strongest baseline in each case reaches 17, 57, and 85%.</p>
+      </div>
+      <div class="stat">
+        <p class="stat-n">−14.6<small>%</small></p>
+        <p class="stat-t">travel to 99% merged coverage, relative to the strongest baseline in each setting, on average.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── Problem ───────────────────────── -->
+<section class="sec" id="problem">
+  <div class="wrap">
+    <h2 class="h2">Three constraints at once</h2>
+    <p class="lead">A multi-UAV team often has no reliable link, a narrow field of view, and a battery that has to bring every robot home.</p>
+
+    <div class="cards3">
+      <article class="card">
+        <div class="card-art">
+          <svg viewBox="0 0 320 200" role="img" aria-label="Two robots separated by a wall. The link between them is crossed out.">
+            <rect x="153" y="0" width="14" height="74" rx="3" fill="#c9d2dc"/>
+            <path d="M58 104a30 30 0 0 1 12-22M48 110a42 42 0 0 1 16-36" fill="none" stroke="#c9d2dc" stroke-width="3" stroke-linecap="round"/>
+            <path d="M262 72a30 30 0 0 1-8 24M272 66a42 42 0 0 1-12 38" fill="none" stroke="#c9d2dc" stroke-width="3" stroke-linecap="round"/>
+            <line x1="104" y1="120" x2="218" y2="98" stroke="#9aa6b2" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round"/>
+            <circle cx="161" cy="109" r="17" fill="#fff" stroke="#13232f" stroke-width="2.5"/>
+            <path d="M154 102l14 14M168 102l-14 14" stroke="#13232f" stroke-width="2.8" stroke-linecap="round"/>
+            <circle cx="84" cy="124" r="19" fill="#2f7fe0" stroke="#fff" stroke-width="4"/>
+            <circle cx="238" cy="94" r="19" fill="#2ea66b" stroke="#fff" stroke-width="4"/>
+          </svg>
+        </div>
+        <h3>No communication</h3>
+        <p>Robots exchange no maps, goals, actions, or messages. A teammate is known only while it is within sensing range, inside the field of view, and in line of sight.</p>
+      </article>
+
+      <article class="card">
+        <div class="card-art">
+          <svg viewBox="0 0 320 200" role="img" aria-label="A robot with a 120 degree sensing cone facing one way and a dashed alternative cone facing another way.">
+            <g transform="translate(160 78) scale(.94) translate(-160 -100)">
+              <path d="M160 152L73.4 202A100 100 0 0 1 160 52Z" fill="none" stroke="#9aa6b2" stroke-width="2" stroke-dasharray="5 6" stroke-linejoin="round"/>
+              <path d="M160 152V52A100 100 0 0 1 246.6 202Z" fill="#2f7fe0" fill-opacity=".2" stroke="#2f7fe0" stroke-width="2" stroke-linejoin="round"/>
+              <g fill="#e5484d">
+                <circle cx="185.9" cy="55.4" r="4.5"/><circle cx="224.3" cy="75.4" r="4.5"/><circle cx="250.6" cy="109.7" r="4.5"/><circle cx="260" cy="152" r="4.5"/><circle cx="254" cy="186.2" r="4.5"/>
+              </g>
+              <path d="M160 152l46-26.5" stroke="#13232f" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M210.5 123l-11 .2 5.3 9.4z" fill="#13232f"/>
+              <circle cx="160" cy="152" r="17" fill="#2f7fe0" stroke="#fff" stroke-width="4"/>
+            </g>
+          </svg>
+        </div>
+        <h3>A limited field of view</h3>
+        <p>The sensor covers 120°. Every decision is therefore a pair: the next waypoint to move to, and the heading to sense from once there.</p>
+      </article>
+
+      <article class="card">
+        <div class="card-art">
+          <svg viewBox="0 0 320 200" role="img" aria-label="A robot's path out from its base, with a dashed return path back, and a battery that is partly used.">
+            <rect x="24" y="22" width="52" height="24" rx="5" fill="#fff" stroke="#13232f" stroke-width="2.5"/>
+            <rect x="77.5" y="29" width="5" height="10" rx="2" fill="#13232f"/>
+            <rect x="29" y="27" width="20" height="14" rx="2" fill="#1d5fd0"/>
+            <path d="M70 158H120V104H198V62H246" fill="none" stroke="#1d5fd0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M258 80V140H140V172H74" fill="none" stroke="#9aa6b2" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="38" y="146" width="30" height="30" rx="5" fill="#13232f"/>
+            <path d="M46 163l7-6.5 7 6.5v6H46z" fill="#fff"/>
+            <circle cx="258" cy="62" r="17" fill="#e3a21a" stroke="#fff" stroke-width="4"/>
+          </svg>
+        </div>
+        <h3>A hard travel budget</h3>
+        <p>Travel is charged by path length. A move is allowed only if the robot can still reach its base afterwards. Otherwise it switches to return mode.</p>
+      </article>
+    </div>
+
+    <div class="formal">
+      <p class="formal-eq" aria-label="Step length plus the shortest path back to base plus a safety margin must not exceed the remaining budget.">
+        <span class="term"><i>‖x′ − x<sub>t</sub>‖</i><small>the next step</small></span>
+        <span class="op">+</span>
+        <span class="term"><i>D(x′, x<sup>0</sup>)</i><small>shortest path home</small></span>
+        <span class="op">+</span>
+        <span class="term"><i>ε</i><small>safety margin</small></span>
+        <span class="op">≤</span>
+        <span class="term"><i>B<sub>t</sub></i><small>remaining budget</small></span>
+      </p>
+      <p class="formal-t">The problem is a Dec-POMDP with this return-feasibility constraint enforced at every step by action filtering, not only by a reward penalty. An episode succeeds when the merged team map covers 99% of the free space.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── Method ───────────────────────── -->
+<section class="sec" id="method">
+  <div class="wrap">
+    <h2 class="h2">One policy per robot, nothing shared</h2>
+    <p class="lead">A graph-attention actor reads the robot's own graph, the teammate trajectories it has observed, and its remaining budget. It returns a waypoint and a heading. A privileged critic helps only during training.</p>
+
+    <figure class="fig fig-wide">
+      <div class="fig-scroll"><img src="media/fig-pipeline.webp" width="2312" height="643" loading="lazy" alt="Pipeline diagram. Observation: local occupancy belief map, observed teammate trajectories, and budget state. Graph construction: local environment graph and frontier histogram. Decentralized actor: a graph attention encoder, temporal self-attention over observed teammate trajectories, and a budget encoder, fused by cross attention into a budget-conditioned pointer policy that outputs a waypoint and heading. A budget guard, yielding rule and yaw-rate limit filter the action. A privileged critic with a budget curriculum, merged critic graph and phase-conditioned critics is used in training only."></div>
+      <figcaption>Each robot builds a local graph from its observation and encodes visible teammate trajectories. The decentralized actor fuses them into a waypoint-heading pair. The task-oriented privileged critic is used in training only.</figcaption>
+    </figure>
+
+    <div class="steps4">
+      <div class="step">
+        <h3>Build a local graph</h3>
+        <p>The robot keeps a graph over the free space it has mapped. Each node stores its frontier utility, the best heading to sense from, its distance to base, and whether a teammate was seen there.</p>
+      </div>
+      <div class="step">
+        <h3>Keep what it saw of teammates</h3>
+        <p>When a teammate crosses the field of view, its last 10 observed states become trajectory tokens. A teammate that is not visible is masked, never filled in from privileged state.</p>
+      </div>
+      <div class="step">
+        <h3>Pick a waypoint and a heading</h3>
+        <p>Six graph-attention layers and a temporal encoder feed a budget-conditioned pointer decoder. It scores up to 25 nearby waypoints with 3 candidate headings each.</p>
+      </div>
+      <div class="step">
+        <h3>Stay able to return</h3>
+        <p>A budget guard removes moves that would strand the robot and sends it home along its A* path when needed. A robot yields a waypoint to a visible teammate that is closer to it.</p>
+      </div>
+    </div>
+
+    <h3 class="h3 sub">What the training adds</h3>
+    <div class="cards3 plain">
+      <article class="card">
+        <h3>Task-oriented privileged critic</h3>
+        <p>The critic sees what this robot has covered, what teammates have covered that it has not, and what nobody has reached yet. The actor never sees any of it.</p>
+        <p class="delta"><b>+24.4%</b> travel to 99% coverage without it</p>
+      </article>
+      <article class="card">
+        <h3>Mixture-based budget curriculum</h3>
+        <p>The target budget tightens from 1024 m toward 640 m as success improves, while 60% of episodes still sample the whole range so easy and hard budgets are not forgotten.</p>
+        <p class="delta"><b>+7.3%</b> travel to 99% coverage without it</p>
+      </article>
+      <article class="card">
+        <h3>Phase-conditioned critics</h3>
+        <p>Separate Q-heads before and after the team reaches 99% coverage keep value targets stable where the reward structure switches.</p>
+        <p class="delta"><b>+4.3%</b> travel to 99% coverage without it</p>
+      </article>
+    </div>
+    <p class="note">Ablations at an 800 m budget with four robots.</p>
+  </div>
+</section>
+
+<!-- ───────────────────────── Who maps where ─────────────────────────
+     LAYER VIDEOS
+     Put the per-robot videos in  media/layers/  with the names used below:
+       robot1.mp4, robot2.mp4, robot3.mp4, robot4.mp4, robot5.mp4
+     One <video class="stack-src"> = one layer. To rename a layer, change its colour or
+     point it at another file, edit data-name, data-color and src. Add or remove <video>
+     lines to change the number of layers. All layers should have the same size and length.
+
+     On the wrapper (#stack):
+       data-blend  auto     looks at the first frame: dark background -> "lighten",
+                            light background -> "darken"
+                   lighten | screen    for videos on a dark background
+                   darken | multiply   for videos on a light background
+                   normal              for videos with a real alpha channel
+       data-tint   off      draw each video in its own colours (default)
+                   on       colour each layer with its data-color (for grayscale masks)
+     Until the files exist, the panel shows a "coming soon" placeholder.
+-->
+<section class="sec" id="layers">
+  <div class="wrap">
+    <h2 class="h2">Who maps where</h2>
+    <p class="lead">Each layer is one robot's map of the same run. Turn robots on and off to see how the team splits the space without talking.</p>
+
+    <div class="stack" id="stack" data-blend="auto" data-tint="off">
+      <div class="stack-top">
+        <div class="chips" id="stack-chips" role="group" aria-label="Robots shown"></div>
+        <p class="stack-hint" id="stack-hint"></p>
+      </div>
+
+      <div class="stack-stage" id="stack-stage">
+        <video class="stack-src" data-name="Robot 1" data-color="#e5484d" src="media/layers/robot1.mp4" muted playsinline preload="none"></video>
+        <video class="stack-src" data-name="Robot 2" data-color="#2f7fe0" src="media/layers/robot2.mp4" muted playsinline preload="none"></video>
+        <video class="stack-src" data-name="Robot 3" data-color="#2ea66b" src="media/layers/robot3.mp4" muted playsinline preload="none"></video>
+        <video class="stack-src" data-name="Robot 4" data-color="#e3a21a" src="media/layers/robot4.mp4" muted playsinline preload="none"></video>
+        <video class="stack-src" data-name="Robot 5" data-color="#8b5cf6" src="media/layers/robot5.mp4" muted playsinline preload="none"></video>
+        <canvas class="stack-canvas" id="stack-canvas" width="1280" height="720" role="img" aria-label="The per-robot map videos, drawn on top of each other."></canvas>
+        <div class="stack-empty" id="stack-empty" hidden>
+          <div class="sheets" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <p><b>Per-robot map videos</b>Coming soon</p>
+        </div>
+      </div>
+
+      <div class="vbar">
+        <button class="vplay" type="button" data-s="play" aria-label="Play all layers"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6.5 4v12l9.5-6z"/><path class="i-pause" d="M5.5 4h3v12h-3zM11.5 4h3v12h-3z"/></svg></button>
+        <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Move all layers through the run">
+        <span class="vtime">0:00 / 0:00</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── Simulation ───────────────────────── -->
+<section class="sec" id="sim">
+  <div class="wrap">
+    <h2 class="h2">In simulation</h2>
+    <p class="lead">Four robots, a 120° field of view, a 10 m sensor, a 720 m budget, and no communication. Dec-MARVEL runs next to four baselines on the same map.</p>
+
+    <div class="player" data-player>
+      <figure class="pane">
+        <video src="media/sim-compare.mp4" poster="media/sim-compare.jpg" muted playsinline preload="none" aria-label="Dec-MARVEL and four baselines explore the same procedurally generated indoor map. Dec-MARVEL reaches a 99.7% explored rate."></video>
+      </figure>
+      <div class="vbar">
+        <button class="vplay" type="button" data-s="play" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6.5 4v12l9.5-6z"/><path class="i-pause" d="M5.5 4h3v12h-3zM11.5 4h3v12h-3z"/></svg></button>
+        <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Move through the clip">
+        <span class="vtime">0:00 / 0:00</span>
+      </div>
+      <p class="cap">Sped up 6×. SMMR-Explore and MARVEL are adapted to the communication-free setting: they plan from local maps and see teammates only inside the field of view.</p>
+    </div>
+
+    <div class="chart" id="chart">
+      <h3 class="h3">Success rate by team size</h3>
+      <p class="chart-sub">Share of 100 held-out trials per setting in which the merged map reaches 99% coverage.</p>
+      <div class="tabs" id="budget-tabs" role="group" aria-label="Travel budget">
+        <button class="tab on" type="button" data-budget="720" aria-pressed="true">720 m budget</button>
+        <button class="tab" type="button" data-budget="800" aria-pressed="false">800 m budget</button>
+        <button class="tab" type="button" data-budget="1024" aria-pressed="false">1024 m budget</button>
+      </div>
+      <div class="facets" id="facets"></div>
+      <p class="note"><sup>†</sup>Adapted to the communication-free setting. Every method uses the same budget guard and return-to-base procedure.</p>
+      <details class="tableview" id="tableview">
+        <summary>All four metrics as a table</summary>
+        <div class="table-scroll" id="table-scroll"></div>
+        <p class="note">Distance to 99% is the mean ± s.d. over the trials that reach it. Overlap ratio is the share of the sensed area that more than one robot sensed, lower is better. The best value in each row is bold.</p>
+      </details>
+    </div>
+
+    <figure class="fig fig-wide gap-l">
+      <div class="fig-scroll"><img src="media/fig-curves.webp" width="2185" height="622" loading="lazy" alt="Three line charts of merged explored rate against remaining budget for four robots, at initial budgets of 720, 800 and 1024 meters. In each, the Dec-MARVEL curve rises fastest and stays above MARVEL, SMMR-Explore, NBVP and Nearest."></div>
+      <figcaption>Merged exploration rate for four robots. Dec-MARVEL overtakes every baseline within the first third of the budget and keeps the highest merged coverage afterwards.</figcaption>
+    </figure>
+
+    <h3 class="h3 sub">Ten robots in a 3D environment</h3>
+    <div class="player" data-player>
+      <figure class="pane">
+        <video src="media/sim-3d.mp4" poster="media/sim-3d.jpg" muted playsinline preload="none" aria-label="A top-down view of a 3D building being mapped by ten robots. A blue heatmap fills in along corridors and rooms, and ten small panels show each robot's own sensing footprint."></video>
+      </figure>
+      <div class="vbar">
+        <button class="vplay" type="button" data-s="play" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6.5 4v12l9.5-6z"/><path class="i-pause" d="M5.5 4h3v12h-3zM11.5 4h3v12h-3z"/></svg></button>
+        <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Move through the clip">
+        <span class="vtime">0:00 / 0:00</span>
+      </div>
+      <p class="cap">CMU Autonomous Exploration Development Environment, sped up 10×. Left: the accumulated sensing map, where darker blue means more robots sensed the area. Right: each robot's own footprint. The mostly low-overlap map and the separated footprints indicate that the robots partition the environment implicitly.</p>
+    </div>
+
+    <h3 class="h3 sub">When teammates are hard to see</h3>
+    <div class="stats tight">
+      <div class="stat">
+        <p class="stat-n">78–91<small>%</small></p>
+        <p class="stat-t">success with two of four robots disabled, across the three budgets and without retraining.</p>
+      </div>
+      <div class="stat">
+        <p class="stat-n">≤ 5 <small>points</small></p>
+        <p class="stat-t">change in success rate when half of all teammate detections are dropped.</p>
+      </div>
+      <div class="stat">
+        <p class="stat-n">≤ 4 <small>points</small></p>
+        <p class="stat-t">change in success rate under range, bearing, and heading noise on teammate observations.</p>
+      </div>
+    </div>
+    <p class="note">With no teammate observations at all, success falls by 15 to 24 points and sensing overlap rises for teams of two and four. The observations carry the coordination.</p>
+  </div>
+</section>
+
+<!-- ───────────────────────── Real robots ───────────────────────── -->
+<section class="sec" id="real">
+  <div class="wrap">
+    <h2 class="h2">On real robots</h2>
+    <p class="lead">Four DJI RoboMaster EP robots replay Dec-MARVEL plans in three 3.6 m × 3.6 m arenas with a 9.33 m budget. Every robot finished its plan without collision and within budget.</p>
+
+    <div class="player" data-player>
+      <div class="tabs" role="group" aria-label="Clip">
+        <button class="tab on" type="button" aria-pressed="true"
+          data-src="media/real-compare.mp4" data-poster="media/real-compare.jpg"
+          data-label="Dec-MARVEL and three baselines run in the same arena with four robots. Dec-MARVEL reaches a 99.8% explored rate."
+          data-cap="Sped up 4×. The same arena with Dec-MARVEL and three baselines. The plot under each view shows the merged and average per-robot explored rate against remaining budget.">Against baselines</button>
+        <button class="tab" type="button" aria-pressed="false"
+          data-src="media/real-arenas.mp4" data-poster="media/real-arenas.jpg"
+          data-label="Dec-MARVEL in the two other arenas. Both runs end at a 98.3% explored rate."
+          data-cap="Sped up 3.4× and 4.5×. Dec-MARVEL in the two other arenas.">Other arenas</button>
+      </div>
+      <figure class="pane">
+        <video src="media/real-compare.mp4" poster="media/real-compare.jpg" muted playsinline preload="none" aria-label="Dec-MARVEL and three baselines run in the same arena with four robots. Dec-MARVEL reaches a 99.8% explored rate."></video>
+      </figure>
+      <div class="vbar">
+        <button class="vplay" type="button" data-s="play" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6.5 4v12l9.5-6z"/><path class="i-pause" d="M5.5 4h3v12h-3zM11.5 4h3v12h-3z"/></svg></button>
+        <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Move through the clip">
+        <span class="vtime">0:00 / 0:00</span>
+      </div>
+      <p class="cap">Sped up 4×. The same arena with Dec-MARVEL and three baselines. The plot under each view shows the merged and average per-robot explored rate against remaining budget.</p>
+    </div>
+
+    <figure class="fig fig-wide gap-l">
+      <img src="media/fig-arenas.webp" width="1921" height="432" loading="lazy" alt="Photos of the three arenas, labeled Case 1, Case 2 and Case 3. Each is a square floor with yellow walls and partitions and four small ground robots.">
+      <figcaption>The three arenas. Plans are generated in simulation without retraining and tracked with motion capture. No onboard perception is used. For a fair comparison, every method runs with the same APF collision avoidance and wait-and-resume rule.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ───────────────────────── Video ───────────────────────── -->
+<section class="sec" id="video">
+  <div class="wrap">
+    <h2 class="h2">Video</h2>
+    <p class="lead">The supplementary video: comparisons in simulation, the 10-robot 3D run, and the real-robot experiments.</p>
+    <figure class="pane full">
+      <video src="media/dec-marvel.mp4" poster="media/dec-marvel.jpg" controls playsinline preload="none"></video>
+    </figure>
+  </div>
+</section>
+
+<!-- ───────────────────────── Citation ───────────────────────── -->
+<section class="sec" id="cite">
+  <div class="wrap">
+    <h2 class="h2">Citation</h2>
+    <div class="bib">
+      <button class="bib-copy" id="bib-copy" type="button">Copy</button>
+<pre id="bib">@article{cho2026decmarvel,
+  title   = {{Dec-MARVEL}: Decentralized Multi-Agent Exploration without
+             Communication under Budget Constraints},
+  author  = {Cho, Janghyun and Chiun, Jimmy and Sartoretti, Guillaume and
+             Nam, Changjoo},
+  journal = {IEEE Robotics and Automation Letters},
+  year    = {2026},
+  note    = {Accepted. arXiv:2607.09060}
+}</pre>
+    </div>
+    <p class="ack">This work was supported by the National Research Foundation of Korea (NRF) grants funded by the Korean government (MSIT) (Grant No. RS-2022-NR071936 and RS-2024-00461409).</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p>Dec-MARVEL, 2026</p>
+    <p><a href="https://github.com/cho-jang-hyun/Dec-MARVEL">Code on GitHub</a></p>
+    <p><a href="#top">Back to the top ↑</a></p>
+  </div>
+</footer>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
