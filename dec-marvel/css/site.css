@@ -9,7 +9,6 @@
   --ink: #13232f; --ink2: #314456; --soft: #647587; --gray: #9aa6b2; --light: #c9d2dc; --line: #e3e7ec;
   --panel: #f5f7fa; --night: #0b1520; --accent: #1d5fd0; --accent-dark: #164fb0;
   --bar-rest: #a9b4c0;                      /* the baselines in the chart */
-  --r1: #e5484d; --r2: #2f7fe0; --r3: #2ea66b; --r4: #e3a21a; --r5: #8b5cf6;   /* the robots */
   --pad: 32px; --nav: 60px; --radius: 6px; --radius-s: 4px;
   --fs-h2: 40px; --fs-h3: 22px; --fs-lead: 20px; --fs-body: 17px; --fs-cap: 15px;
   --measure: 680px; --gap: 20px;
@@ -128,6 +127,53 @@ sup { font-size: .68em; line-height: 0; }
 .card p { margin: 0; max-width: 30em; font-size: var(--fs-body); line-height: 1.55; color: var(--ink2); text-wrap: pretty; }
 .card-art { aspect-ratio: 16 / 10; border-radius: var(--radius); background: var(--panel); overflow: hidden; }
 .card-art svg { width: 100%; height: 100%; }
+
+/* ── the three problem drawings move ──
+   Each one is a complete still without its animation (reduced motion), and pauses while it is off screen (.idle, main.js). */
+/* no communication: arcs light up outwards from both robots, then the cross lands where the signals would meet */
+.cm-w, .cm-x { animation: 3.4s linear infinite; }
+.cm-a .cm-w { transform-origin: 84px 124px; }
+.cm-b .cm-w { transform-origin: 238px 94px; }
+.cm-w1 { animation-name: cm-w1; } .cm-w2 { animation-name: cm-w2; } .cm-w3 { animation-name: cm-w3; }
+.cm-x { transform-origin: 161px 109px; animation-name: cm-x; }
+@keyframes cm-w1 { 0% { opacity: 0; transform: scale(.86); } 7%, 64% { opacity: 1; transform: none; } 76%, 100% { opacity: 0; transform: none; } }
+@keyframes cm-w2 { 0%, 9% { opacity: 0; transform: scale(.86); } 16%, 64% { opacity: 1; transform: none; } 76%, 100% { opacity: 0; transform: none; } }
+@keyframes cm-w3 { 0%, 18% { opacity: 0; transform: scale(.86); } 25%, 64% { opacity: 1; transform: none; } 76%, 100% { opacity: 0; transform: none; } }
+@keyframes cm-x { 0%, 27% { opacity: 0; transform: scale(.4); } 33% { opacity: 1; transform: scale(1.18); } 38%, 88% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: scale(.8); } }
+
+/* limited field of view: the fan swings 60° to each side of straight ahead; .fv-still turns the red points back by the same angle */
+.fv-sweep, .fv-still { transform-origin: 160px 128px; animation: fv-sweep 3.6s ease-in-out infinite alternate; }
+.fv-still { animation-name: fv-still; }
+@keyframes fv-sweep { from { transform: rotate(-60deg); } to { transform: rotate(60deg); } }
+@keyframes fv-still { from { transform: rotate(60deg); } to { transform: rotate(-60deg); } }
+
+/* travel budget: out along the solid path, home along the dotted one; the battery level follows the distance driven.
+   Both keyframe sets come from the two paths in index.html (constant speed, 4% left at the base) and must change together. */
+.bd-bot { transform: translate(266px, 52px); animation: bd-bot 8.73s linear infinite; }
+.bd-level { transform-origin: 29.5px 34px; transform: scaleX(.515); animation: bd-level 8.73s linear infinite; }
+@keyframes bd-bot {
+  0%, 6.87% { transform: translate(52px, 136px); }
+  12.6% { transform: translate(112px, 136px); }
+  17.94% { transform: translate(112px, 80px); }
+  23.66% { transform: translate(172px, 80px); }
+  27.48% { transform: translate(172px, 120px); }
+  32.63% { transform: translate(226px, 120px); }
+  39.12% { transform: translate(226px, 52px); }
+  42.94%, 48.66% { transform: translate(266px, 52px); }
+  60.11% { transform: translate(266px, 172px); }
+  80.53% { transform: translate(52px, 172px); }
+  83.97%, 100% { transform: translate(52px, 136px); }
+}
+@keyframes bd-level {
+  0%, 6.87% { transform: scaleX(1); fill: #1d5fd0; }
+  42.94%, 48.66% { transform: scaleX(.515); fill: #1d5fd0; }
+  70.36% { transform: scaleX(.223); fill: #1d5fd0; }
+  73.79% { transform: scaleX(.177); fill: #e5484d; }
+  83.97%, 94.27% { transform: scaleX(.04); fill: #e5484d; }
+  100% { transform: scaleX(1); fill: #1d5fd0; }
+}
+.card-art.idle svg * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .card-art svg * { animation: none; } }
 .cards3.plain { margin-top: var(--s-4); }
 .cards3.plain .card { border-top: 1px solid var(--line); padding-top: var(--s-3); display: flex; flex-direction: column; }
 .cards3.plain .card h3 { margin-top: 0; }
@@ -194,47 +240,47 @@ sup { font-size: .68em; line-height: 0; }
 .scrub:focus-visible { outline-offset: 4px; }
 @media (max-width: 560px) { .vtime { display: none; } }
 
-/* ── who maps where: the layer stack ── */
-/* --arn is the width / height of the first layer, set by main.js. The frame, its chips and its bar share one width,
+/* ── who maps where: six views of one run, one shown at a time ── */
+/* --arn is the width / height of the videos, set by main.js. The frame, its chips and its bar share one width,
    and the frame never gets taller than about 72% of the window. */
 .stack { margin-top: var(--s-5); max-width: calc(max(340px, 72vh) * var(--arn, 1.7778)); }
 .stack-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); margin-bottom: var(--s-3); min-height: 40px; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s-1); }
-.chip { --c: var(--gray); display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 14px 0 12px; border-radius: var(--radius);
+.chip { --c: var(--gray); display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 40px; padding: 0 14px 0 12px; border-radius: var(--radius);
         border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; font-size: var(--fs-cap); font-weight: 600; letter-spacing: -.01em;
-        cursor: pointer; transition: border-color .2s, color .2s, background .2s; }
+        white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s, background .2s; }
 .chip:hover { border-color: var(--light); }
-.chip i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 2px var(--c); transition: background .2s; }
-.chip[aria-pressed="false"] { color: var(--soft); background: var(--panel); }
-.chip[aria-pressed="false"] i { background: transparent; }
+.chip i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }      /* --c: a robot's colour, or a wheel of all four */
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip[aria-pressed="true"] i { box-shadow: 0 0 0 1.5px rgba(255,255,255,.9); }
 .chip:disabled { cursor: default; color: var(--gray); background: var(--panel); }
-.chip:disabled i { background: transparent; box-shadow: inset 0 0 0 2px var(--light); }
-.chip-all { padding: 0 14px; font-weight: 500; color: var(--ink2); }
-.chip-all[hidden] { display: none; }
+.chip:disabled i { background: var(--light); }
 .stack-hint { margin: 0; font-size: 14px; color: var(--soft); }
-
-.stack-stage { position: relative; aspect-ratio: var(--arn, 1.7778); border-radius: var(--radius); overflow: hidden; background: var(--night);
-               container-type: inline-size; }   /* lets the placeholder scale with the frame on phones (cqw) */
-.stack-src { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }      /* the sources sit under the canvas */
-.stack-canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--night); }
-.stack[data-mode="light"] .stack-stage, .stack[data-mode="light"] .stack-canvas { background: #fff; }
-.stack[data-mode="light"] .stack-stage::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: inherit; pointer-events: none; }
-
-.stack-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--s-5); background: var(--night); color: #fff; text-align: center; }
-.stack-empty[hidden] { display: none; }
-.stack-empty p { margin: 0; font-size: var(--fs-cap); color: rgba(255,255,255,.66); }
-.stack-empty p b { display: block; font-size: var(--fs-h3); letter-spacing: -.012em; color: #fff; margin-bottom: 2px; }
-.sheets { position: relative; width: min(34vw, 250px); aspect-ratio: 16 / 10; margin-top: 70px; transform: rotateX(58deg) rotateZ(-38deg); transform-style: preserve-3d; }
-.sheets i { position: absolute; inset: 0; border-radius: 8px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 16%, transparent);
-            transform: translateZ(calc(var(--i) * 24px)); }
-.sheets i:nth-child(1) { --i: 0; --c: var(--r1); } .sheets i:nth-child(2) { --i: 1; --c: var(--r2); } .sheets i:nth-child(3) { --i: 2; --c: var(--r3); }
-.sheets i:nth-child(4) { --i: 3; --c: var(--r4); } .sheets i:nth-child(5) { --i: 4; --c: var(--r5); }
-/* On phones the frame is only ~160-220 px tall: size the sheets, their lift and the gap to the frame width so art and text both fit. */
+/* phones: the two team views on one row, the four robots on the next */
 @media (max-width: 560px) {
-  .stack-empty { gap: 4cqw; }
-  .sheets { width: 30cqw; margin-top: 10cqw; }
-  .sheets i { transform: translateZ(calc(var(--i) * 3cqw)); }
+  .chips { flex: 1 1 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .chip { gap: 7px; padding: 0 6px; font-size: 14px; }
+  .chip.wide { grid-column: span 2; }
 }
+@media (max-width: 350px) { .chip { gap: 5px; padding: 0 3px; font-size: 13px; letter-spacing: -.02em; } }
+
+/* Every view is stacked in the frame. .on is the view on screen; .was is the one before it, kept underneath while
+   the new one fades in, so the picture never drops to the background. */
+.stack-stage { position: relative; aspect-ratio: var(--arn, 1.7778); border-radius: var(--radius); overflow: hidden; background: var(--night); }
+.stack-src { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .18s; }
+.stack-src.was { opacity: 1; z-index: 1; }
+.stack-src.on { opacity: 1; z-index: 2; }
+.stack-busy { position: absolute; z-index: 3; top: 12px; right: 12px; padding: 5px 10px 6px; border-radius: var(--radius-s); background: rgba(11,21,32,.78); color: #fff;
+              font-size: 13px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.stack[data-busy] .stack-busy { opacity: 1; transition: opacity .2s .35s; }      /* only when a view takes a moment to arrive */
+.stack-empty { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; margin: 0; padding: 0 var(--pad); background: var(--night);
+               color: rgba(255,255,255,.72); font-size: var(--fs-cap); text-align: center; }
+.stack-empty[hidden] { display: none; }
+/* room for the longest caption, so switching views does not move the page below */
+.stack .cap { min-height: 3em; min-height: 2lh; }
+@media (max-width: 860px) { .stack .cap { min-height: 3lh; } }
+@media (max-width: 560px) { .stack .cap { min-height: 4lh; } }
+@media (max-width: 340px) { .stack .cap { min-height: 5lh; } }
 
 /* ── chart: success rate, three small multiples ── */
 .chart { margin-top: var(--s-7); }

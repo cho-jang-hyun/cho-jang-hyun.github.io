@@ -8,8 +8,8 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 
 /* ───────── Transport: one play button and one scrub bar that drive one or more videos as a single clock ───────── */
 class Transport {
-  constructor(bar, videos, onFrame = null) {
-    this.videos = videos; this.onFrame = onFrame;
+  constructor(bar, videos) {
+    this.videos = []; this.heard = new WeakSet();
     this.btn = $('.vplay', bar); this.scrub = $('.scrub', bar); this.timeEl = $('.vtime', bar);
     this.playLabel = this.btn.getAttribute('aria-label') || 'Play';
     this.playing = false;       // what the reader, or autoplay, asked for
@@ -24,8 +24,17 @@ class Transport {
     const release = () => { if (!this.dragging) return; this.dragging = false; if (this.playing) this.resume(); };
     this.scrub.addEventListener('change', release);
     addEventListener('pointerup', release);
-    for (const v of videos) for (const e of ['loadedmetadata', 'loadeddata', 'durationchange', 'seeked', 'error']) v.addEventListener(e, () => this.refresh());
-    this.refresh();
+    this.use(videos);
+  }
+
+  /* which videos the bar drives. The view switcher calls this again to hand the bar to another video. */
+  use(videos) {
+    for (const v of videos) {
+      if (this.heard.has(v)) continue;
+      this.heard.add(v);
+      for (const e of ['loadedmetadata', 'loadeddata', 'durationchange', 'seeked', 'error']) v.addEventListener(e, () => this.refresh());
+    }
+    this.videos = videos; this.refresh();
   }
 
   usable() { return this.videos.filter(v => !v.error && !v.dataset.missing); }
@@ -82,7 +91,6 @@ class Transport {
     if (!this.dragging) this.scrub.value = d ? Math.round(t / d * 1000) : 0;
     this.scrub.style.setProperty('--p', (d ? Math.min(100, t / d * 100) : 0) + '%');
     if (this.timeEl) this.timeEl.textContent = clock(t) + ' / ' + clock(d);
-    if (this.onFrame) this.onFrame();
   }
 }
 
@@ -116,122 +124,115 @@ function clipPlayer(root) {
   watch($('.pane', root), t, { near: () => { if (video.preload === 'none') video.preload = 'metadata'; } });
 }
 
-/* ───────── Who maps where: several videos of the same run drawn on top of each other ─────────
-   Each <video class="stack-src"> is one layer. They share one clock (Transport) and are composited on a canvas,
-   so the blending looks the same in every browser. See the comment above #layers in index.html for the options. */
-function layerStack(root) {
-  const stage = $('.stack-stage', root), canvas = $('.stack-canvas', root), empty = $('.stack-empty', root);
-  const chipsEl = $('.chips', root), hint = $('.stack-hint', root);
-  const ctx = canvas.getContext('2d');
-  const scratch = document.createElement('canvas'), sctx = scratch.getContext('2d');
-  const blend = root.dataset.blend || 'auto', tint = root.dataset.tint === 'on';
-  const layers = $$('.stack-src', root).map((video, i) => ({
-    video, name: video.dataset.name || 'Layer ' + (i + 1), color: video.dataset.color || '#9aa6b2',
-    on: true, state: 'wait' /* wait | ok | missing */, chip: null,
+/* ───────── Who maps where: several videos of the same run, one shown at a time on one shared clock ─────────
+   Each <video class="stack-src"> is one view. Only the view on screen plays. Picking another view loads it, moves it to
+   the same moment and only then swaps it in, so the picture never goes blank and the run does not restart.
+   See the comment above #layers in index.html. */
+function viewStack(root) {
+  const stage = $('.stack-stage', root), empty = $('.stack-empty', root), chipsEl = $('.chips', root), cap = $('.cap', root);
+  const views = $$('.stack-src', root).map((video, i) => ({
+    video, name: video.dataset.name || 'View ' + (i + 1), cap: video.dataset.cap || '',
+    colors: (video.dataset.color || '').split(' ').filter(Boolean), missing: false, chip: null,
   }));
-  let mode = blend === 'darken' || blend === 'multiply' ? 'light' : 'dark';
-  let solo = null, sized = false, sampled = 0;
-  root.dataset.mode = mode;
+  if (!views.length) return;
+  let cur = views.find(v => v.video.classList.contains('on')) || views[0];     // the view on screen
+  let want = null;                                                           // the view asked for, until it is ready
+  let aims = 0, giveUp = 0, sized = false;
+  const t = new Transport($('.vbar', root), [cur.video]);
 
-  const op = () => blend === 'auto' ? (mode === 'light' ? 'darken' : 'lighten') : blend === 'normal' ? 'source-over' : blend;
-
-  function draw() {
-    const W = canvas.width, H = canvas.height;
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    ctx.fillStyle = mode === 'light' ? '#fff' : '#000';
-    ctx.fillRect(0, 0, W, H);
-    for (const l of layers) {
-      if (!l.on || l.state !== 'ok' || l.video.readyState < 2) continue;
-      ctx.globalAlpha = solo && solo !== l ? 0.1 : 1;
-      ctx.globalCompositeOperation = op();
-      if (tint) {                                    // colour a grayscale layer with its own colour first
-        sctx.globalCompositeOperation = 'source-over'; sctx.drawImage(l.video, 0, 0, W, H);
-        sctx.globalCompositeOperation = mode === 'light' ? 'screen' : 'multiply';
-        sctx.fillStyle = l.color; sctx.fillRect(0, 0, W, H);
-        ctx.drawImage(scratch, 0, 0);
-      } else ctx.drawImage(l.video, 0, 0, W, H);
-    }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    if (blend === 'auto' && sampled === 1 && t.now() > 1) sample(t.master());     // look again once the run is under way
-  }
-
-  /* data-blend="auto": is the background of these videos dark or light? */
-  function sample(video) {
-    if (blend !== 'auto' || !video || video.readyState < 2) return;
-    sampled++;
-    try {
-      const c = document.createElement('canvas'); c.width = c.height = 16;
-      const x = c.getContext('2d', { willReadFrequently: true });
-      x.drawImage(video, 0, 0, 16, 16);
-      const d = x.getImageData(0, 0, 16, 16).data;
-      let sum = 0;
-      const corners = [[0, 0], [15, 0], [0, 15], [15, 15], [1, 1], [14, 1], [1, 14], [14, 14]];
-      for (const [px, py] of corners) { const k = (py * 16 + px) * 4; sum += 0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]; }
-      mode = sum / corners.length < 140 ? 'dark' : 'light';
-    } catch { /* pixels not readable (page opened from a file): keep the current mode */ }
-    root.dataset.mode = mode;
-  }
-
-  const t = new Transport($('.vbar', root), layers.map(l => l.video), draw);
-
-  /* chips */
-  const all = el('button', 'chip chip-all', 'Show all'); all.type = 'button'; all.hidden = true;
-  const sync = () => {
-    for (const l of layers) {
-      l.chip.setAttribute('aria-pressed', String(l.on && l.state !== 'missing'));
-      l.chip.disabled = l.state === 'missing';
-      l.chip.title = l.state === 'missing' ? 'No video for this layer yet' : '';
-    }
-    all.hidden = !layers.some(l => l.state === 'ok' && !l.on);
-    draw();
+  /* fetch a view's file. Most browsers start when preload changes; the others get an explicit load(). */
+  const fetchAll = v => {
+    v.preload = 'auto';
+    setTimeout(() => { if (!v.error && v.readyState === 0 && v.networkState !== v.NETWORK_LOADING) v.load(); }, 400);
   };
-  for (const l of layers) {
-    const chip = el('button', 'chip'); chip.type = 'button'; chip.style.setProperty('--c', l.color);
-    chip.append(el('i'), document.createTextNode(l.name));
-    chip.addEventListener('click', () => { l.on = !l.on; if (!l.on && solo === l) solo = null; sync(); });
-    const enter = () => { if (l.on && l.state === 'ok') { solo = l; draw(); } };
-    const leave = () => { if (solo === l) { solo = null; draw(); } };
-    chip.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') enter(); });
-    chip.addEventListener('pointerleave', leave);
-    chip.addEventListener('focus', () => { if (chip.matches(':focus-visible')) enter(); });
-    chip.addEventListener('blur', leave);
-    l.chip = chip; chipsEl.append(chip);
-  }
-  all.addEventListener('click', () => { for (const l of layers) l.on = true; sync(); });
-  chipsEl.append(all);
 
-  const settle = () => {
-    const ok = layers.filter(l => l.state === 'ok').length, waiting = layers.some(l => l.state === 'wait');
-    const none = !waiting && ok === 0;
-    empty.hidden = !none; canvas.hidden = none;
-    if (none && t.playing) t.pause();
-    hint.textContent = ok === 0 ? '' : matchMedia('(hover: hover)').matches ? 'Click a robot to hide it. Hover to see it alone.' : 'Tap a robot to hide it.';
-    sync(); t.refresh();
+  const mark = () => {
+    const sel = want || cur;
+    for (const v of views) {
+      v.chip.setAttribute('aria-pressed', String(v === sel && !v.missing));
+      v.chip.disabled = v.missing;
+      v.chip.title = v.missing ? 'This video could not be loaded' : '';
+      v.video.classList.toggle('on', v === cur);
+      v.video.setAttribute('aria-hidden', String(v !== cur));
+    }
+    if (cap && sel.cap) cap.textContent = sel.cap;
+    root.toggleAttribute('data-busy', !!want);
   };
-  for (const l of layers) {
-    const v = l.video;
-    v.addEventListener('loadedmetadata', () => {
-      l.state = 'ok';
-      if (!sized && v.videoWidth) {                  // the first layer sets the frame
-        sized = true;
-        const k = Math.min(1, 1920 / v.videoWidth);
-        canvas.width = scratch.width = Math.round(v.videoWidth * k);
-        canvas.height = scratch.height = Math.round(v.videoHeight * k);
-        root.style.setProperty('--arn', String(v.videoWidth / v.videoHeight));
+
+  function show(view) {
+    if (view.missing || view === (want || cur)) return;
+    clearTimeout(giveUp);
+    if (view === cur) { want = null; mark(); return; }                       // back to the view that never left the screen
+    want = view; aims = 0; mark();
+    fetchAll(view.video);
+    arrive();
+    giveUp = setTimeout(() => { if (want === view && view.video.readyState >= 1) swap(); }, 4000);   // a browser that will not seek a video it has not played
+  }
+
+  /* the wanted video made progress: bring it to the moment the visible one is at, then swap */
+  function arrive() {
+    if (!want) return;
+    const v = want.video;
+    if (v.readyState < 1 || v.seeking) return;
+    const at = Math.max(0, Math.min(t.now() + (t.playing ? 0.1 : 0), v.duration - 0.001));
+    // aim once; aim again only if the clock has moved a lot meanwhile (a scrub, or the loop coming round)
+    if (aims < 3 && Math.abs(v.currentTime - at) > (aims ? 0.6 : 0.02)) { aims++; v.currentTime = at; return; }
+    if (v.readyState < 2) return;                                            // its frame has not been decoded yet
+    swap();
+  }
+
+  function swap() {
+    const from = cur;
+    cur = want; want = null; clearTimeout(giveUp);
+    for (const v of views) v.video.classList.toggle('was', v === from);
+    t.use([cur.video]);                                                      // the bar now follows the new view
+    from.video.pause();
+    mark();
+    if (t.playing && !t.dragging) t.resume();
+  }
+
+  /* a file is missing or broken: disable its chip, and move on if it was the one on screen */
+  function settle() {
+    if (want && want.missing) { want = null; clearTimeout(giveUp); }
+    if (cur.missing) {
+      const next = want || views.find(v => !v.missing);
+      if (next) {
+        want = null; clearTimeout(giveUp);
+        cur = next; fetchAll(cur.video); t.use([cur.video]);
+        if (t.playing) t.resume();
       }
-      settle();
-    });
-    v.addEventListener('loadeddata', () => { if (!sampled) sample(v); draw(); });
-    v.addEventListener('error', () => { l.state = 'missing'; v.dataset.missing = '1'; settle(); });
+    }
+    const none = views.every(v => v.missing);
+    empty.hidden = !none;
+    if (none && t.playing) t.pause();
+    mark(); t.refresh();
   }
-  sync();
+
+  for (const view of views) {
+    const n = view.colors.length;
+    const chip = el('button', n > 1 ? 'chip wide' : 'chip'); chip.type = 'button';
+    if (n === 1) chip.style.setProperty('--c', view.colors[0]);
+    else if (n > 1) chip.style.setProperty('--c', 'conic-gradient(' + view.colors.map((c, i) => `${c} ${i / n * 100}% ${(i + 1) / n * 100}%`).join(', ') + ')');
+    chip.append(el('i'), document.createTextNode(view.name));
+    chip.addEventListener('click', () => show(view));
+    const warm = () => { if (!view.missing && view !== cur) fetchAll(view.video); };          // about to be picked: start fetching
+    chip.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') warm(); });
+    chip.addEventListener('focus', warm);
+    view.chip = chip; chipsEl.append(chip);
+
+    const v = view.video;
+    v.addEventListener('loadedmetadata', () => {
+      if (!sized && v.videoWidth) { sized = true; root.style.setProperty('--arn', String(v.videoWidth / v.videoHeight)); }
+    });
+    for (const e of ['loadedmetadata', 'loadeddata', 'canplay', 'seeked']) v.addEventListener(e, () => { if (want === view) arrive(); });
+    v.addEventListener('error', () => { view.missing = true; v.dataset.missing = '1'; settle(); });
+  }
+  mark();
 
   watch(stage, t, {
     near: () => {
-      for (const l of layers) l.video.preload = 'auto';                    // most browsers start fetching here
-      setTimeout(() => {                                                   // the ones that do not get an explicit load()
-        for (const l of layers) if (l.state === 'wait' && l.video.readyState === 0 && l.video.networkState !== 2) l.video.load();
-      }, 500);
+      fetchAll(cur.video);
+      for (const view of views) if (view !== cur && view.video.preload === 'none') view.video.preload = 'metadata';   // the others: only enough to be ready to switch
     },
   });
 }
@@ -352,7 +353,14 @@ function chrome() {
   });
 }
 
+/* ───────── The animated drawings in the problem cards only run while they are on screen ───────── */
+function art() {
+  const io = new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle('idle', !e.isIntersecting); });
+  for (const a of $$('.card-art')) io.observe(a);
+}
+
 chrome();
+art();
 for (const p of $$('[data-player]')) clipPlayer(p);
-const stack = $('#stack'); if (stack) layerStack(stack);
+const stack = $('#stack'); if (stack) viewStack(stack);
 chart();
