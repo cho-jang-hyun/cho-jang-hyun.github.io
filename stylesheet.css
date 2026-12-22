@@ -161,6 +161,9 @@ span.highlight {
   .stack-mobile td {
     display: block;
     width: 100% !important;
+    /* centres cells that keep a max-width, such as the profile photo */
+    margin-left: auto;
+    margin-right: auto;
   }
 
   .one {
