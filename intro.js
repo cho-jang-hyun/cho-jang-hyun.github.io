@@ -201,9 +201,9 @@
   var ctx = canvas.getContext('2d');
 
   var W, H, cell, ox, oy, letters, goals, paths, makespan, stepMs, font;
-  var done = false, frame = 0, t0 = null, prevOverflow;
+  var done = false, frame = 0, t0 = null, prevOverflow, startWidth;
 
-  // Lays out the grid, plans the paths and restarts the clock. Returns false
+  // Lays out the grid and plans the paths. Returns false
   // if the window is too small or no plan was found.
   function setup() {
     W = window.innerWidth;
@@ -273,8 +273,12 @@
     requestAnimationFrame(step);
   }
 
+  // Never restarts the animation. Phones change the window height whenever the
+  // address bar slides in or out, so height changes are ignored; a new width
+  // (a rotated phone, a resized window) goes straight to the page. clientWidth,
+  // because innerWidth can also change on phones while the page is loading.
   function onResize() {
-    if ((window.innerWidth !== W || window.innerHeight !== H) && !setup()) finish();
+    if (root.clientWidth !== startWidth) finish();
   }
 
   // Centre of the cell an agent occupies at (fractional) timestep t.
@@ -361,6 +365,7 @@
   root.appendChild(overlay);
   prevOverflow = root.style.overflow;
   root.style.overflow = 'hidden';
+  startWidth = root.clientWidth;
   if (document.fonts && document.fonts.load) document.fonts.load(font);
 
   overlay.addEventListener('click', finish);
